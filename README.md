@@ -16,15 +16,24 @@ and the layer counter went 1, 2, 3, ... matching the Z height.
 
 ## Repository layout
 
-Paths mirror the printer's filesystem. The first commit holds the original files as copied
-from the printer; each fix is a separate commit, so `git log -p` shows exactly what changed.
+This repository follows the printer's own filesystem, not the layout of Creality's
+`K1_Series_Klipper` repository: every file sits at the same path it has on the printer,
+relative to `/`. The files were copied read-only over SSH from a K1C + CFS running
+firmware 2.3.5.34, so a file at `usr/share/klipper/klippy/extras/custom_macro.py` here goes
+to `/usr/share/klipper/klippy/extras/custom_macro.py` on the printer.
 
-| Printer path | Content |
-|---|---|
-| `/usr/data/printer_data/config/*.cfg` | Klipper configuration and macros (unchanged, for reference) |
-| `/usr/share/klipper/klippy/extras/custom_macro.py` | Bed temperature fix |
-| `/usr/share/klipper/klippy/extras/virtual_sdcard.py` | Layer counter fix |
-| `/usr/share/klipper/klippy/extras/box.py` | CFS wrapper (unchanged; the CFS logic is a compiled module) |
+The first commit holds the original files as copied from the printer; each fix is a
+separate commit, so `git log -p` shows exactly what changed.
+
+| Path in this repository | Path on the printer | Content |
+|---|---|---|
+| `usr/data/printer_data/config/*.cfg` | `/usr/data/printer_data/config/` | Klipper configuration and macros (unchanged, for reference) |
+| `usr/share/klipper/klippy/extras/custom_macro.py` | `/usr/share/klipper/klippy/extras/` | Bed temperature fix |
+| `usr/share/klipper/klippy/extras/virtual_sdcard.py` | `/usr/share/klipper/klippy/extras/` | Layer counter fix |
+| `usr/share/klipper/klippy/extras/box.py` | `/usr/share/klipper/klippy/extras/` | CFS wrapper (unchanged; the CFS logic is a compiled module) |
+
+On the printer, `/usr/share/klipper` corresponds to the root of `K1_Series_Klipper`
+(for example `klippy/extras/custom_macro.py` there).
 
 `printer.cfg` is stored without its `SAVE_CONFIG` block (machine calibration and CFS unit IDs).
 Timestamped `printer-*.cfg` backups and compiled modules (`*.so`, `*.pyc`) are not included.
