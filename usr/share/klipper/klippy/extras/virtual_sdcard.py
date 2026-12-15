@@ -231,6 +231,7 @@ class VirtualSD:
     def cmd_SDCARD_PRINT_FILE(self, gcmd):
         self.end_print_state = False
         self.print_id = ""
+        self.layer_key = ""
         if self.work_timer is not None:
             raise gcmd.error("SD busy")
         self._reset_file()
@@ -880,8 +881,11 @@ class VirtualSD:
         if line.startswith(";"):
             for layer_key in LAYER_KEYS:
                 if line.startswith(layer_key):
-                    self.layer += 1
-                    self.record_layer(self.layer)
+                    if not self.layer_key:
+                        self.layer_key = layer_key
+                    if line.startswith(self.layer_key):
+                        self.layer += 1
+                        self.record_layer(self.layer)
                     break
 
     def first_floor_pause(self, line, toolhead):
