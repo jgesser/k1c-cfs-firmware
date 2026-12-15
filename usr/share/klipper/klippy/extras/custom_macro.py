@@ -213,7 +213,13 @@ class CUSTOM_MACRO:
     cmd_CX_NOZZLE_CLEAR_help = "nozzle clear with temperature"
     def cmd_CX_NOZZLE_CLEAR(self, gcmd):
         bed_temp = gcmd.get_command_parameters().get("BED_TEMP")
-        bed_temp = self.default_bed_temp if bed_temp is None else float(bed_temp)
+        if bed_temp is not None:
+            bed_temp = float(bed_temp)
+        elif self.bed_temp is not None:
+            # As in the public K1 firmware: use the bed temperature set by CX_ROUGH_G28
+            bed_temp = self.bed_temp
+        else:
+            bed_temp = self.default_bed_temp
         # bed_temp = gcmd.get_float('BED_TEMP')
         # extruder_temp = self.default_extruder_temp if self.extruder_temp is None else self.extruder_temp is None
         extruder_temp = self.default_extruder_temp if self.extruder_temp is None else float(self.extruder_temp)
