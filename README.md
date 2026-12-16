@@ -24,8 +24,11 @@ After the `temperature_fan.py` fix, with the chamber at 46 °C and `chamber_fan`
 Each new speed of `chamber_fan` (on above 37 °C, off below 33 °C with the default target of 35 °C) is set on
 `output_pin fan1` too, not only on its own pin object: in the MCU each of them drives `PC0` with its own software PWM,
 and `fan1` left at a speed between 0 and 100 % keeps toggling the pin whatever `chamber_fan` sets.
-As in the stock firmware, an `M106 P1`/`M107 P1` (fan speed on the screen, end of print) then stays until the next new
-speed of `chamber_fan`, and the screen shows it.
+As in the stock firmware, an `M106 P1` (fan speed on the screen) then stays until the next new speed of `chamber_fan`,
+and the screen shows it.
+`END_PRINT` (`gcode_macro.cfg`) no longer sends `M107 P1`: in the stock firmware it did nothing (`output_pin fan1`
+already read 0, so the `SET_PIN` was skipped) and the fan ran until the chamber was at 33 °C; with the fix it would
+really stop the fan at the end of a hot (ABS) print.
 The fan feedback (`fan_feedback` `fan1_speed`) cannot show this: it read 0 rpm with the rear fan running.
 
 ## Repository layout
