@@ -41,8 +41,8 @@ class TemperatureFan:
         self.next_speed_time = 0.
         self.last_speed_value = 0.
         # Output pins on the same pin as this fan (on the K1C, [output_pin fan1]
-        # is the rear fan of [temperature_fan chamber_fan]): the screen reads
-        # the case fan from the output pin, so its value must follow this fan
+        # is the rear fan of [temperature_fan chamber_fan]): they get each new
+        # speed of this fan, and the screen reads the case fan from them
         pin = config.get('pin').replace(' ', '')
         self.shared_pin_names = [
             s.get_name() for s in config.get_prefix_sections('output_pin ')
@@ -66,30 +66,23 @@ class TemperatureFan:
             value = self.min_speed
         if self.target_temp <= 0.:
             value = 0.
-        # A SET_PIN on a shared output pin (M106 P1 and M107 P1 on the K1C)
-        # changed the pin behind this fan. While this fan has a target it
-        # controls the pin, so it sets its speed again; without a target the
-        # pin is left to SET_PIN
-        overridden = [p for p in self.shared_pins
-                      if p.last_value != self.fan.last_fan_value]
-        if self.target_temp > 0. and overridden:
-            # fan.Fan skips a speed equal to the last one it sent, so tell it
-            # what the pin really has
-            self.fan.last_fan_value = overridden[0].last_value
-        elif ((read_time < self.next_speed_time or not self.last_speed_value)
+        if ((read_time < self.next_speed_time or not self.last_speed_value)
                 and abs(value - self.last_speed_value) < 0.05):
             # No significant change in value - can suppress update
             return
         speed_time = read_time + self.speed_delay
         self.next_speed_time = speed_time + 0.75 * MAX_FAN_TIME
         self.last_speed_value = value
-        last_fan_time = self.fan.last_fan_time
+        last_fan_value = self.fan.last_fan_value
         self.fan.set_speed(speed_time, value)
-        if self.fan.last_fan_time != last_fan_time:
-            # The pin has this fan's speed now: report it on the output pins
-            # too (status only, the pin was set above)
+        if self.fan.last_fan_value != last_fan_value:
+            # A new speed goes to the output pins too: in the MCU each of them
+            # drives the pin with its own software PWM, so one left at a
+            # SET_PIN speed (M106 P1 on the K1C) would keep toggling the pin.
+            # Until the next new speed a SET_PIN is left as it is
             for output_pin in self.shared_pins:
-                output_pin.last_value = self.fan.last_fan_value
+                output_pin._set_pin(speed_time, self.fan.last_fan_value,
+                                    output_pin.default_cycle_time)
     def temperature_callback(self, read_time, temp):
         self.last_temp = temp
         self.control.temperature_callback(read_time, temp)

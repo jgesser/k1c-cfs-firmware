@@ -21,9 +21,12 @@ mesh rows keep their indentation across Klipper restarts and the graph shows the
 The mesh itself was always correct: only the graph was affected.
 After the `temperature_fan.py` fix, with the chamber at 46 °C and `chamber_fan` at 100 %,
 `output_pin fan1` and the case fan value of the `web-server` (`caseFanPct`) read 100 instead of 0.
-While `chamber_fan` has a target it keeps control of the pin: an `M107 P1` (end of print) or `M106 P1` (fan speed on
-the screen) is replaced by its speed within a temperature reading, so the screen always shows what the fan really does.
-The fan feedback (`fan_feedback` `fan1_speed`) stayed at 3400-4800 rpm through an `M107 P1` with the chamber at 47 °C.
+Each new speed of `chamber_fan` (on above 37 °C, off below 33 °C with the default target of 35 °C) is set on
+`output_pin fan1` too, not only on its own pin object: in the MCU each of them drives `PC0` with its own software PWM,
+and `fan1` left at a speed between 0 and 100 % keeps toggling the pin whatever `chamber_fan` sets.
+As in the stock firmware, an `M106 P1`/`M107 P1` (fan speed on the screen, end of print) then stays until the next new
+speed of `chamber_fan`, and the screen shows it.
+The fan feedback (`fan_feedback` `fan1_speed`) cannot show this: it read 0 rpm with the rear fan running.
 
 ## Repository layout
 
