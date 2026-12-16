@@ -28,7 +28,8 @@ As in the stock firmware, an `M106 P1` (fan speed on the screen) then stays unti
 and the screen shows it.
 `END_PRINT` (`gcode_macro.cfg`) no longer sends `M107 P1`: in the stock firmware it did nothing (`output_pin fan1`
 already read 0, so the `SET_PIN` was skipped) and the fan ran until the chamber was at 33 °C; with the fix it would
-really stop the fan at the end of a hot (ABS) print.
+really stop the fan at the end of a hot (ABS) print. Instead it starts `[delayed_gcode rear_fan_off]`, which sends
+`M107 P1` 30 min later unless a print is running, for days when the chamber does not cool down to 33 °C.
 The fan feedback (`fan_feedback` `fan1_speed`) cannot show this: it read 0 rpm with the rear fan running.
 
 ## Repository layout
