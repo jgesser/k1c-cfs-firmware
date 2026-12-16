@@ -1,18 +1,22 @@
-# K1C + CFS firmware 2.3.5.34: layer counter and bed temperature fixes
+# K1C + CFS firmware 2.3.5.34: layer counter, bed temperature and bed mesh view fixes
 
-Two small fixes for the Creality K1C with the CFS upgrade kit, firmware 2.3.5.34.
-Both are regressions of the CFS firmware line: the published
+Three small fixes for the Creality K1C with the CFS upgrade kit, firmware 2.3.5.34.
+The first two are regressions of the CFS firmware line: the published
 [K1_Series_Klipper](https://github.com/CrealityOfficial/K1_Series_Klipper) code does not have them.
+The third works around a CFS-era interaction with the printer's closed-source `web-server`.
 
 | Problem | Cause | Fix | Report |
 |---|---|---|---|
 | The current layer is shown doubled (layer 1000 of 500) | `record_layer_info()` counts every layer marker; Creality Print writes two per layer. The single-marker lock from public fw 1.3.3.5 ([b003d41e](https://github.com/CrealityOfficial/K1_Series_Klipper/commit/b003d41e6db3081d4c9658067ed18add84366316)) was lost | `virtual_sdcard.py` | [#17](https://github.com/CrealityOfficial/K1_Series_Klipper/issues/17) |
 | Every print waits for the bed to cool down to about 55 °C before starting, then heats it up again | `CX_NOZZLE_CLEAR` falls back to `default_bed_temp` (50) because `START_PRINT` calls it without `BED_TEMP`; the nozzle wipe then waits for the bed to be within 5 °C of 50 | `custom_macro.py` | [#18](https://github.com/CrealityOfficial/K1_Series_Klipper/issues/18) |
+| The bed mesh graph in the web interface is scrambled (wrong positions, `NaN`, values like 8563) | Klipper drops the indentation of the mesh rows whenever it rewrites the `SAVE_CONFIG` block without measuring again; the CFS `auto_addr` module does that at every Klipper start, and the interface after a print with calibration. The `web-server` (closed source) only parses the indented format | `configfile.py` | — |
 
 Tested on one K1C + CFS with firmware 2.3.5.34: PLA cube started with the bed at 70 °C.
 The bed stayed at 70 °C through the preparation (start to print temperatures in 3 min 41 s
 instead of 4 min 51 s, without the cool-down and reheat), the nozzle wipe worked normally,
-and the layer counter went 1, 2, 3, ... matching the Z height.
+and the layer counter went 1, 2, 3, ... matching the Z height. After the `configfile.py` fix, the
+mesh rows keep their indentation across Klipper restarts and the graph shows the real mesh.
+The mesh itself was always correct: only the graph was affected.
 
 ## Repository layout
 
@@ -22,7 +26,7 @@ relative to `/`. The files were copied read-only over SSH from a K1C + CFS runni
 firmware 2.3.5.34, so a file at `usr/share/klipper/klippy/extras/custom_macro.py` here goes
 to `/usr/share/klipper/klippy/extras/custom_macro.py` on the printer.
 
-The first commit holds the original files as copied from the printer; each fix is a
+Each file is first committed exactly as copied from the printer (`Import original ...`), and each fix is a
 separate commit, so `git log -p` shows exactly what changed.
 
 | Path in this repository | Path on the printer | Content |
@@ -30,6 +34,7 @@ separate commit, so `git log -p` shows exactly what changed.
 | `usr/data/printer_data/config/*.cfg` | `/usr/data/printer_data/config/` | Klipper configuration and macros (unchanged, for reference) |
 | `usr/share/klipper/klippy/extras/custom_macro.py` | `/usr/share/klipper/klippy/extras/` | Bed temperature fix |
 | `usr/share/klipper/klippy/extras/virtual_sdcard.py` | `/usr/share/klipper/klippy/extras/` | Layer counter fix |
+| `usr/share/klipper/klippy/configfile.py` | `/usr/share/klipper/klippy/` | Bed mesh view fix |
 | `usr/share/klipper/klippy/extras/box.py` | `/usr/share/klipper/klippy/extras/` | CFS wrapper (unchanged; the CFS logic is a compiled module) |
 
 On the printer, `/usr/share/klipper` corresponds to the root of `K1_Series_Klipper`
@@ -47,7 +52,7 @@ firmware 2.3.5.34: they replace whole files, and on another version they may rem
 2. Check that your files are the same as the originals in this repository:
 
    ```sh
-   ssh root@<printer-ip> "sha256sum /usr/share/klipper/klippy/extras/custom_macro.py /usr/share/klipper/klippy/extras/virtual_sdcard.py"
+   ssh root@<printer-ip> "sha256sum /usr/share/klipper/klippy/extras/custom_macro.py /usr/share/klipper/klippy/extras/virtual_sdcard.py /usr/share/klipper/klippy/configfile.py"
    ```
 
    Expected:
@@ -55,28 +60,31 @@ firmware 2.3.5.34: they replace whole files, and on another version they may rem
    ```
    6873f7e7296462072d6bff0c531adcec0f9c92bfb32b245075ef7c9e0858d830  custom_macro.py
    e1354dac12671983af1c12bed2b0d70762237d041f0e74c51a173a5adc47c86f  virtual_sdcard.py
+   230f37d5c3d4ccb28daf4d698ac05fd2002d667de46a49daa21ff17dea3084af  configfile.py
    ```
 
    If they differ, do not copy the files; apply the changes from the commits by hand instead.
-3. With the printer idle, copy the two files and restart Klipper:
+3. With the printer idle, copy the files and restart Klipper. The `umask 022` matters: Klipper inherits
+   it from the SSH session (which uses 077) and would otherwise save `printer.cfg` readable by root only.
 
    ```sh
    E=/usr/share/klipper/klippy/extras
    ssh root@<printer-ip> "cat > $E/custom_macro.py" < usr/share/klipper/klippy/extras/custom_macro.py
    ssh root@<printer-ip> "cat > $E/virtual_sdcard.py" < usr/share/klipper/klippy/extras/virtual_sdcard.py
-   ssh root@<printer-ip> "/etc/init.d/S55klipper_service restart"
+   ssh root@<printer-ip> "cat > /usr/share/klipper/klippy/configfile.py" < usr/share/klipper/klippy/configfile.py
+   ssh root@<printer-ip> "umask 022; /etc/init.d/S55klipper_service restart"
    ```
 
 A firmware update will probably overwrite these files; apply them again afterwards.
 
 ## Reverting
 
-Copy the original files from the first commit back the same way and restart Klipper:
+Copy the original files back the same way and restart Klipper. Each original is in the commit that added the file:
 
 ```sh
-FIRST=$(git rev-list --max-parents=0 HEAD)
-git show $FIRST:usr/share/klipper/klippy/extras/custom_macro.py > custom_macro.py
-git show $FIRST:usr/share/klipper/klippy/extras/virtual_sdcard.py > virtual_sdcard.py
+for f in usr/share/klipper/klippy/extras/custom_macro.py usr/share/klipper/klippy/extras/virtual_sdcard.py usr/share/klipper/klippy/configfile.py; do
+  git show $(git log --diff-filter=A --format=%h -- $f):$f > $(basename $f)
+done
 ```
 
 Reinstalling the firmware or a factory reset also restores them.
