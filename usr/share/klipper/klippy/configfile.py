@@ -141,6 +141,14 @@ AUTOSAVE_HEADER = """
 #*#
 """
 
+def _autosave_line(line):
+    # Keep the "\t  " indentation of multi-line values such as the bed mesh
+    # points: it is lost when the autosave block is read back, and the
+    # Creality web-server cannot parse the mesh without it
+    if line.startswith('\t') and not line.startswith('\t '):
+        line = '\t  ' + line[1:]
+    return ('#*# ' + line).strip()
+
 class PrinterConfig:
     def __init__(self, printer):
         self.printer = printer
@@ -384,8 +392,7 @@ class PrinterConfig:
         gcode = self.printer.lookup_object('gcode')
         # Create string containing autosave data
         autosave_data = self._build_config_string(self.autosave)
-        lines = [('#*# ' + l).strip()
-                 for l in autosave_data.split('\n')]
+        lines = [_autosave_line(l) for l in autosave_data.split('\n')]
         lines.insert(0, "\n" + AUTOSAVE_HEADER.rstrip())
         lines.append("")
         autosave_data = '\n'.join(lines)
@@ -432,8 +439,7 @@ class PrinterConfig:
         gcode = self.printer.lookup_object('gcode')
         # Create string containing autosave data
         autosave_data = self._build_config_string(self.autosave)
-        lines = [('#*# ' + l).strip()
-                 for l in autosave_data.split('\n')]
+        lines = [_autosave_line(l) for l in autosave_data.split('\n')]
         lines.insert(0, "\n" + AUTOSAVE_HEADER.rstrip())
         lines.append("")
         autosave_data = '\n'.join(lines)
