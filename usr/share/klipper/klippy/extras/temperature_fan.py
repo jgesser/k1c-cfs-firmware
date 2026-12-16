@@ -40,12 +40,25 @@ class TemperatureFan:
         self.control = algo(self, config)
         self.next_speed_time = 0.
         self.last_speed_value = 0.
+        # Output pins on the same pin as this fan (on the K1C, [output_pin fan1]
+        # is the rear fan of [temperature_fan chamber_fan]): the screen reads
+        # the case fan from the output pin, so its value must follow this fan
+        pin = config.get('pin').replace(' ', '')
+        self.shared_pin_names = [
+            s.get_name() for s in config.get_prefix_sections('output_pin ')
+            if s.get('pin', '').replace(' ', '') == pin]
+        self.shared_pins = []
+        self.printer.register_event_handler("klippy:connect",
+                                            self._handle_connect)
         gcode = self.printer.lookup_object('gcode')
         gcode.register_mux_command(
             "SET_TEMPERATURE_FAN_TARGET", "TEMPERATURE_FAN", self.name,
             self.cmd_SET_TEMPERATURE_FAN_TARGET,
             desc=self.cmd_SET_TEMPERATURE_FAN_TARGET_help)
 
+    def _handle_connect(self):
+        self.shared_pins = [self.printer.lookup_object(n)
+                            for n in self.shared_pin_names]
     def set_speed(self, read_time, value):
         if value <= 0.:
             value = 0.
@@ -61,6 +74,9 @@ class TemperatureFan:
         self.next_speed_time = speed_time + 0.75 * MAX_FAN_TIME
         self.last_speed_value = value
         self.fan.set_speed(speed_time, value)
+        for output_pin in self.shared_pins:
+            # Status only: this fan has already set the pin
+            output_pin.last_value = value
     def temperature_callback(self, read_time, temp):
         self.last_temp = temp
         self.control.temperature_callback(read_time, temp)
